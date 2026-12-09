@@ -1,0 +1,142 @@
+{
+  "name": "AI Adoption Weekly Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "e610ec15-a281-4655-8f3f-aacb1370fc8d",
+      "name": "Every Monday 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1e8d904f-16ba-49d2-a373-632ca7c1213c",
+      "name": "Test run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "PASTE_YOUR_PUBLISHED_GOOGLE_SHEET_CSV_URL",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "8b924ca6-357d-43ac-8cc9-59c1225bd88f",
+      "name": "Get tracker sheet (CSV)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Build digest\" (mode: Run Once for All Items)\n// Input: the tracker sheet as CSV text in $json.data (from the HTTP Request node)\n// Output: one item with a Discord-ready message plus the raw numbers\n\nconst csv = $input.first().json.data;\n\n// --- parse CSV (handles quoted values with commas) ---\nfunction parseLine(line) {\n  const out = [];\n  let cur = '', quoted = false;\n  for (let i = 0; i < line.length; i++) {\n    const ch = line[i];\n    if (ch === '\"' && line[i + 1] === '\"' && quoted) { cur += '\"'; i++; }\n    else if (ch === '\"') quoted = !quoted;\n    else if (ch === ',' && !quoted) { out.push(cur.trim()); cur = ''; }\n    else cur += ch;\n  }\n  out.push(cur.trim());\n  return out;\n}\n\nconst lines = csv.split(/\\r?\\n/).filter(l => l.trim());\nconst headers = parseLine(lines[0]).map(h => h.toLowerCase());\nconst rows = lines.slice(1).map(l => {\n  const cells = parseLine(l);\n  return Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? '']));\n});\n\nconst yes = v => String(v).trim().toLowerCase().startsWith('y');\nconst num = v => Number.parseFloat(v) || 0;\nconst pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);\n\n// --- totals ---\nconst total = rows.length;\nconst onboarded = rows.filter(r => yes(r.onboarded)).length;\nconst trained = rows.filter(r => yes(r.ai_basics_done)).length;\nconst hoursSaved = rows.reduce((s, r) => s + num(r.hours_saved_per_week), 0);\nconst automations = rows.reduce((s, r) => s + num(r.automations_built), 0);\n\n// --- by team ---\nconst teams = {};\nfor (const r of rows) {\n  const t = (teams[r.team] ??= { people: 0, onboarded: 0, hours: 0 });\n  t.people++;\n  if (yes(r.onboarded)) t.onboarded++;\n  t.hours += num(r.hours_saved_per_week);\n}\nconst teamList = Object.entries(teams)\n  .map(([name, t]) => ({ name, ...t, adoption: pct(t.onboarded, t.people) }))\n  .sort((a, b) => b.adoption - a.adoption || b.hours - a.hours);\n\nconst needsHelp = teamList.filter(t => t.adoption < 50);\n\n// --- message ---\nconst teamLines = teamList\n  .map(t => `- **${t.name}**: ${t.adoption}% onboarded (${t.onboarded}/${t.people}), ${t.hours} hrs/week saved`)\n  .join('\\n');\n\nconst message = [\n  `**AI Adoption Digest**`,\n  ``,\n  `**${pct(onboarded, total)}%** of people onboarded (${onboarded}/${total})`,\n  `**${pct(trained, total)}%** finished AI Basics (${trained}/${total})`,\n  `**${hoursSaved} hrs/week** saved, about **${Math.round(hoursSaved * 48)} hrs/year**`,\n  `**${automations}** automations built by employees`,\n  ``,\n  `**By team**`,\n  teamLines,\n  ``,\n  needsHelp.length\n    ? `**Needs a training push:** ${needsHelp.map(t => t.name).join(', ')} (under 50% onboarded)`\n    : `Every team is at 50%+ adoption.`,\n].join('\\n');\n\nreturn [{\n  json: {\n    content: message.slice(0, 1990), // Discord's limit is 2000 characters\n    totals: { total, onboarded, trained, hoursSaved, automations },\n    teams: teamList,\n  },\n}];\n"
+      },
+      "id": "7cd591ea-7268-4c66-a18f-e381abb8249b",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "PASTE_YOUR_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.content }) }}",
+        "options": {}
+      },
+      "id": "e413cc97-5767-4733-b767-0689671ce9a6",
+      "name": "Post to Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 9am": {
+      "main": [
+        [
+          {
+            "node": "Get tracker sheet (CSV)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test run": {
+      "main": [
+        [
+          {
+            "node": "Get tracker sheet (CSV)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get tracker sheet (CSV)": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Post to Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

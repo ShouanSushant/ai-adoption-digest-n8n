@@ -1,0 +1,21 @@
+employee,team,onboarded,ai_basics_done,hours_saved_per_week,automations_built
+Priya Nair,Sales,Yes,Yes,3,1
+Jordan Lee,Sales,Yes,No,1,0
+Marco Rossi,Sales,No,No,0,0
+Aisha Khan,Sales,Yes,Yes,2.5,0
+Ben Carter,Finance,Yes,Yes,4,2
+Sofia Martins,Finance,Yes,Yes,5,1
+Liam O'Brien,Finance,No,No,0,0
+Emily Chen,Customer Success,Yes,Yes,6,2
+Daniel Kim,Customer Success,Yes,Yes,3.5,1
+Grace Okafor,Customer Success,Yes,No,2,0
+Noah Patel,Customer Success,No,No,0,0
+Chloe Dubois,Professional Services,Yes,Yes,4,1
+Ethan Wright,Professional Services,No,No,0,0
+Hannah Singh,Professional Services,No,No,0,0
+Lucas Silva,Professional Services,Yes,No,1.5,0
+Mia Thompson,Marketing,Yes,Yes,5,3
+Oliver Brown,Marketing,Yes,Yes,2,1
+Zara Ahmed,HR,Yes,Yes,3,1
+Ryan Murphy,HR,No,No,0,0
+Isabella Garcia,HR,No,No,0,0
